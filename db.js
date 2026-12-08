@@ -10,13 +10,25 @@ const util = require("util");
 //   port: 3307,
 // });
 
+// const db = mysql.createConnection({
+//   host: "localhost",
+//   user: "root",
+//   password: "ksk@1005",
+//   database: "friends_jewellerydb",
+//   port: 3307,
+// });
+
+
 const db = mysql.createConnection({
   host: "localhost",
   user: "root",
-  password: "ksk@1005",
+  password: "Tharun@123",
   database: "friends_jewellerydb",
   port: 3307,
 });
+
+
+
 
 db.connect((err) => {
   if (err) {
