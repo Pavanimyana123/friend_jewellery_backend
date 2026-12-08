@@ -92,6 +92,52 @@ router.get("/lastReceiptNumber", (req, res) => {
             res.json({ lastOrderNumber: "RCP001" });
         }
     });
+}); 
+
+// DELETE a receipt by id AND rollback the order amounts
+router.delete('/receipts/:id', async (req, res) => {
+  const receiptId = req.params.id;
+
+  try {
+    // 1. Get the receipt so we know what to reverse
+    const [rows] = await db.promise().query(
+      'SELECT * FROM receipts WHERE id = ?',
+      [receiptId]
+    );
+
+    if (!rows.length) {
+      return res.status(404).json({ error: 'Receipt not found' });
+    }
+
+    const receipt = rows[0];
+
+    // 2. Delete the receipt
+    await db.promise().query('DELETE FROM receipts WHERE id = ?', [receiptId]);
+
+    // 3. Reverse the amounts on the order
+    const [orderRows] = await db.promise().query(
+      'SELECT receipt_amt, balance_amt FROM orders WHERE order_number = ?',
+      [receipt.order_number]
+    );
+
+    if (orderRows.length) {
+      const currentReceipt = parseFloat(orderRows[0].receipt_amt || 0);
+      const paidAmount     = parseFloat(receipt.paid_amt || 0);
+
+      const newReceiptAmt = currentReceipt - paidAmount;
+      const newBalanceAmt = parseFloat(orderRows[0].balance_amt || 0) + paidAmount;
+
+      await db.promise().query(
+        'UPDATE orders SET receipt_amt = ?, balance_amt = ? WHERE order_number = ?',
+        [newReceiptAmt, newBalanceAmt, receipt.order_number]
+      );
+    }
+
+    res.json({ success: true, message: 'Receipt deleted and order amounts reversed' });
+  } catch (err) {
+    console.error('Error deleting receipt:', err);
+    res.status(500).json({ error: 'Failed to delete receipt' });
+  }
 });
 
 module.exports = router;
